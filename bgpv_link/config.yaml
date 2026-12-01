@@ -1,5 +1,5 @@
 name: BGPV връзка
-version: "1.0.0"
+version: "1.0.1"
 slug: bgpv_link
 description: Защитена връзка на контролера към мрежата на BGPV. Настройва се от приложението BGPV PRO.
 url: https://github.com/bgpv-source/bgpv-addons

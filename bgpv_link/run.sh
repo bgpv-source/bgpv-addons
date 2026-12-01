@@ -37,5 +37,5 @@ if [ "$(state)" != "Running" ]; then
 fi
 
 IP=$(tailscale --socket="$SOCK" ip -4 2>/dev/null)
-echo "BGPV: свързан ${IP}"
+[ -n "$IP" ] && echo "BGPV: свързан $IP"
 wait $PID
