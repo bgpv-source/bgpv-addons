@@ -1,0 +1,23 @@
+name: BGPV връзка
+version: "1.0.0"
+slug: bgpv_link
+description: Защитена връзка на контролера към мрежата на BGPV. Настройва се от приложението BGPV PRO.
+url: https://github.com/bgpv-source/bgpv-addons
+arch:
+  - aarch64
+  - amd64
+  - armv7
+init: false
+startup: services
+boot: auto
+host_network: true
+hassio_api: false
+homeassistant_api: false
+options:
+  auth_key: ""
+  hostname: ""
+  tags: ""
+schema:
+  auth_key: password?
+  hostname: str?
+  tags: str?
