@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>bgpv</title>
+<style>
+  :root { --bg:#101418; --card:#1c232b; --txt:#e8edf2; --dim:#8a97a5; --green:#3dbe6e; --yellow:#e0b23a; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--txt); font:16px/1.45 Roboto, "Segoe UI", Arial, sans-serif;
+         display:flex; justify-content:center; padding:32px 18px 40px; }
+  main { width:100%; max-width:420px; display:flex; flex-direction:column; gap:14px; }
+  .top { display:flex; align-items:center; gap:14px; margin-bottom:6px; }
+  .top svg { width:64px; height:64px; flex:none; }
+  h1 { font-size:30px; margin:0; }
+  .dim { color:var(--dim); font-size:14px; }
+  .step { background:var(--card); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .step b { font-size:17px; }
+  a.btn { display:block; text-align:center; text-decoration:none; background:var(--green); color:#08140c; font-weight:700;
+          border-radius:10px; padding:14px 10px; font-size:17px; }
+  a.btn.sec { background:#5b5d60; color:#f2f4f6; }
+  .warn { color:var(--yellow); font-size:14px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="50" fill="#3dbe6e"/><circle cx="50" cy="50" r="43" fill="#101418"/>
+      <g fill="#f0be32"><circle cx="50" cy="50" r="17"/>
+        <g id="r"><rect x="47" y="23" width="6" height="9" rx="2"/></g>
+        <use href="#r" transform="rotate(45 50 50)"/><use href="#r" transform="rotate(90 50 50)"/><use href="#r" transform="rotate(135 50 50)"/>
+        <use href="#r" transform="rotate(180 50 50)"/><use href="#r" transform="rotate(225 50 50)"/><use href="#r" transform="rotate(270 50 50)"/><use href="#r" transform="rotate(315 50 50)"/>
+      </g>
+    </svg>
+    <div><h1>bgpv</h1><div class="dim">Твоят дом и твоята соларна система в телефона</div></div>
+  </div>
+
+  <p class="warn" id="ios" hidden>bgpv работи само на Android телефон.</p>
+
+  <div class="step">
+    <b>1. Свали и инсталирай bgpv</b>
+    <span class="dim">Ако телефонът попита, разреши инсталиране от Chrome. После натисни „Инсталирай“.</span>
+    <a class="btn" href="https://github.com/bgpv-source/bgpv-addons/raw/main/apk/bgpv.apk">Свали bgpv</a>
+  </div>
+
+  <div class="step" id="open" hidden>
+    <b>2. Върни се тук и отвори bgpv</b>
+    <span class="dim">Приложението само ще получи достъп до твоя дом. Ако bgpv вече е инсталиран, натисни направо тук.</span>
+    <a class="btn" id="go" href="#">Отвори bgpv</a>
+  </div>
+
+  <div class="step" id="none" hidden>
+    <b>2. Код от инсталатора</b>
+    <span class="dim">Отвори bgpv и сканирай QR кода, който ти дава инсталаторът.</span>
+  </div>
+
+</main>
+<script>
+  // The code sits after '#': it is never sent to the server. Keep it only for this tab, then clear the address.
+  var h = location.hash.replace(/^#/, "").replace(/[^A-Za-z0-9_-]/g, "");
+  if (h) { try { sessionStorage.setItem("bgpv", h); } catch (e) {} history.replaceState(null, "", location.pathname); }
+  else { try { h = sessionStorage.getItem("bgpv") || ""; } catch (e) {} }
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) document.getElementById("ios").hidden = false;
+  if (h) {
+    document.getElementById("open").hidden = false;
+    document.getElementById("go").href = "intent://open/" + h + "#Intent;scheme=bgpv;package=bg.bgpv;S.browser_fallback_url="
+      + encodeURIComponent(location.origin + location.pathname) + ";end";
+  } else {
+    document.getElementById("none").hidden = false;
+  }
+</script>
+</body>
+</html>
