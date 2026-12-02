@@ -7,19 +7,20 @@ HOST=$(jq -r '.hostname // ""' "$OPT")
 TAGS=$(jq -r '.tags // ""' "$OPT")
 SOCK=/var/run/tailscale/tailscaled.sock
 
-# Модулът „BGPV права“ (ограничени права на клиентите, спазват се от самия контролер).
+# Модулите на BGPV в контролера:
+#   bgpv_prava   - ограничени права на клиентите (спазват се от самия контролер)
+#   bgpv_katalog - интеграциите се теглят при нужда от хранилището на BGPV
 HA=/homeassistant
 if [ -d "$HA" ]; then
   mkdir -p "$HA/custom_components"
-  rm -rf "$HA/custom_components/bgpv_prava"
-  cp -r /bgpv/bgpv_prava "$HA/custom_components/bgpv_prava"
-  if ! grep -q '^bgpv_prava:' "$HA/configuration.yaml" 2>/dev/null; then
-    printf '
-# BGPV права: група bgpv-client (ограничени права за клиентите)
-bgpv_prava:
-' >> "$HA/configuration.yaml"
-  fi
-  echo "BGPV: модулът „BGPV права“ е на място"
+  for M in bgpv_prava bgpv_katalog; do
+    rm -rf "$HA/custom_components/$M"
+    cp -r "/bgpv/$M" "$HA/custom_components/$M"
+    if ! grep -q "^$M:" "$HA/configuration.yaml" 2>/dev/null; then
+      printf '\n# BGPV: %s\n%s:\n' "$M" "$M" >> "$HA/configuration.yaml"
+    fi
+    echo "BGPV: модулът $M е на място"
+  done
 fi
 mkdir -p /data/state /var/run/tailscale
 

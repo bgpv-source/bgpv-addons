@@ -1,0 +1,11 @@
+{
+  "domain": "bgpv_sim",
+  "name": "BGPV симулатор",
+  "version": "0.1.0",
+  "documentation": "https://github.com/bgpv-source/bgpv-addons",
+  "codeowners": [],
+  "config_flow": true,
+  "integration_type": "hub",
+  "iot_class": "calculated",
+  "requirements": []
+}

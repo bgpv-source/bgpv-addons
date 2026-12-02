@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "bgpv_sim",
+      "name": "BGPV симулатор",
+      "category": "Тест",
+      "kind": "custom",
+      "domain": "bgpv_sim",
+      "cloud": false,
+      "description": "Фалшив обект: инвертор Deye, батерия JK, зарядна SMA, кола, климатици, бойлер, контакти, прахосмукачка, генератор.",
+      "version": "0.1.0",
+      "url": "https://raw.githubusercontent.com/bgpv-source/bgpv-addons/main/catalog/bgpv_sim-0.1.0.zip",
+      "sha256": "efa644ff0853a71e3065825423d2f63db117f1e5fe5c412db2d6d94a74e9cff7"
+    },
+    {
+      "id": "shelly",
+      "name": "Shelly",
+      "category": "Контакти и релета",
+      "kind": "builtin",
+      "domain": "shelly",
+      "cloud": false,
+      "scan": [
+        "zeroconf:_shelly._tcp",
+        "http:/shelly"
+      ]
+    },
+    {
+      "id": "esphome",
+      "name": "ESPHome",
+      "category": "Контакти и релета",
+      "kind": "builtin",
+      "domain": "esphome",
+      "cloud": false,
+      "scan": [
+        "zeroconf:_esphomelib._tcp"
+      ]
+    },
+    {
+      "id": "mqtt",
+      "name": "MQTT",
+      "category": "Система",
+      "kind": "builtin",
+      "domain": "mqtt",
+      "cloud": false
+    },
+    {
+      "id": "zha",
+      "name": "Zigbee (ZHA)",
+      "category": "Контакти и релета",
+      "kind": "builtin",
+      "domain": "zha",
+      "cloud": false,
+      "scan": [
+        "usb:zigbee"
+      ]
+    },
+    {
+      "id": "tuya",
+      "name": "Tuya (облак)",
+      "category": "Контакти и релета",
+      "kind": "builtin",
+      "domain": "tuya",
+      "cloud": true
+    },
+    {
+      "id": "roborock",
+      "name": "Roborock",
+      "category": "Прахосмукачки",
+      "kind": "builtin",
+      "domain": "roborock",
+      "cloud": true
+    },
+    {
+      "id": "xiaomi_miio",
+      "name": "Xiaomi",
+      "category": "Прахосмукачки",
+      "kind": "builtin",
+      "domain": "xiaomi_miio",
+      "cloud": false
+    },
+    {
+      "id": "daikin",
+      "name": "Daikin",
+      "category": "Климатици",
+      "kind": "builtin",
+      "domain": "daikin",
+      "cloud": false
+    },
+    {
+      "id": "gree",
+      "name": "Gree",
+      "category": "Климатици",
+      "kind": "builtin",
+      "domain": "gree",
+      "cloud": false
+    }
+  ]
+}
