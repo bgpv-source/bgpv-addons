@@ -41,36 +41,60 @@
 
   <p class="warn" id="ios" hidden>bgpv работи само на Android телефон.</p>
 
-  <div class="step">
-    <b>1. Свали и инсталирай bgpv</b>
-    <span class="dim">Ако телефонът попита, разреши инсталиране от Chrome. После натисни „Инсталирай“.</span>
-    <a class="btn" href="https://github.com/bgpv-source/bgpv-addons/raw/main/apk/bgpv.apk">Свали bgpv</a>
+  <div class="step" id="code" hidden>
+    <b>Добре дошъл! Още три докосвания:</b>
+    <span class="dim">1. Натисни зеления бутон. Свалянето започва.<br>
+    2. Телефонът пита: първия път „Разреши инсталиране“, после „Инсталирай“.<br>
+    3. Натисни „Отвори“. bgpv влиза в твоя дом сам.</span>
+    <a class="btn" id="get" href="https://github.com/bgpv-source/bgpv-addons/raw/main/apk/bgpv.apk">Свали и инсталирай</a>
+    <span class="dim" id="copied" hidden>Кодът е запомнен. Изчакай свалянето и натисни „Инсталирай“.</span>
   </div>
 
   <div class="step" id="open" hidden>
-    <b>2. Върни се тук и отвори bgpv</b>
-    <span class="dim">Приложението само ще получи достъп до твоя дом. Ако bgpv вече е инсталиран, натисни направо тук.</span>
-    <a class="btn" id="go" href="#">Отвори bgpv</a>
+    <b>bgpv вече е на телефона?</b>
+    <span class="dim">Натисни тук и bgpv ще влезе в твоя дом.</span>
+    <a class="btn sec" id="go" href="#">Отвори bgpv</a>
   </div>
 
-  <div class="step" id="none" hidden>
-    <b>2. Код от инсталатора</b>
-    <span class="dim">Отвори bgpv и сканирай QR кода, който ти дава инсталаторът.</span>
+  <div class="step" id="plain">
+    <b>Свали и инсталирай bgpv</b>
+    <span class="dim">Ако телефонът попита, разреши инсталирането. После натисни „Инсталирай“.</span>
+    <a class="btn" href="https://github.com/bgpv-source/bgpv-addons/raw/main/apk/bgpv.apk">Свали bgpv</a>
+  </div>
+
+  <div class="step" id="none">
+    <b>Код от инсталатора</b>
+    <span class="dim">Насочи камерата на телефона към QR кода, който ти дава инсталаторът.</span>
   </div>
 
 </main>
 <script>
-  // The code sits after '#': it is never sent to the server. Keep it only for this tab, then clear the address.
-  var h = location.hash.replace(/^#/, "").replace(/[^A-Za-z0-9_-]/g, "");
-  if (h) { try { sessionStorage.setItem("bgpv", h); } catch (e) {} history.replaceState(null, "", location.pathname); }
-  else { try { h = sessionStorage.getItem("bgpv") || ""; } catch (e) {} }
-  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) document.getElementById("ios").hidden = false;
+  // The code sits after '#': it is never sent to the server. It stays on this phone for one day
+  // (so it is still here after installing), then it is forgotten.
+  var K = "bgpv", DAY = 864e5, h = location.hash.replace(/^#/, "").replace(/[^A-Za-z0-9_-]/g, "");
+  function $(id) { return document.getElementById(id); }
+  try {
+    if (h) { localStorage.setItem(K, JSON.stringify({ c: h, t: Date.now() })); history.replaceState(null, "", location.pathname); }
+    else { var o = JSON.parse(localStorage.getItem(K) || "null"); if (o && Date.now() - o.t < DAY) h = o.c; else localStorage.removeItem(K); }
+  } catch (e) {}
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) $("ios").hidden = false;
   if (h) {
-    document.getElementById("open").hidden = false;
-    document.getElementById("go").href = "intent://open/" + h + "#Intent;scheme=bgpv;package=bg.bgpv;S.browser_fallback_url="
+    var link = location.origin + location.pathname + "#" + h;
+    $("code").hidden = $("open").hidden = false;
+    $("plain").hidden = $("none").hidden = true;
+    $("go").href = "intent://open/" + h + "#Intent;scheme=bgpv;package=bg.bgpv;S.browser_fallback_url="
       + encodeURIComponent(location.origin + location.pathname) + ";end";
-  } else {
-    document.getElementById("none").hidden = false;
+    // bgpv reads this link from the clipboard on its first start and logs in by itself.
+    $("get").addEventListener("click", function () {
+      var ok = false;
+      try {
+        var t = document.createElement("textarea");
+        t.value = link; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+        document.body.appendChild(t); t.select(); ok = document.execCommand("copy"); document.body.removeChild(t);
+      } catch (e) {}
+      try { if (navigator.clipboard) navigator.clipboard.writeText(link); } catch (e) {}
+      $("copied").hidden = false;
+    });
   }
 </script>
 </body>
