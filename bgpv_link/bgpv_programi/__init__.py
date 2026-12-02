@@ -35,7 +35,7 @@ from homeassistant.util import dt as dt_util
 _LOGGER = logging.getLogger(__name__)
 
 DOMAIN = "bgpv_programi"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 FILE = "bgpv_programi.json"
 TICK = timedelta(seconds=5)
 NEVER = {"switch.xt_box_switch_0", "switch.xt_box_switch_1"}   # XT-BOX: никога
@@ -117,6 +117,13 @@ HOLD = timedelta(minutes=5)                  # най-малко време вк
 SITE = {
     "pv": "sensor.deye_pv_power", "load": "sensor.deye_load_power", "grid": "sensor.deye_grid_power",
     "bat": "sensor.deye_battery_power", "soc": "sensor.deye_battery", "grid_on": "binary_sensor.deye_grid",
+}
+# Енергийните данни на HA за картите „Енергията сега“ и „Енергията днес“ (Deye)
+ENERGY = {
+    "grid": ("sensor.deye_today_energy_import", "sensor.deye_today_energy_export", "sensor.deye_grid_power"),
+    "solar": ("sensor.deye_today_production", "sensor.deye_pv_power"),
+    "battery": ("sensor.deye_today_battery_discharge", "sensor.deye_today_battery_charge", "sensor.deye_battery_power", "sensor.deye_battery"),
+    "home": ("sensor.deye_today_load_consumption", "sensor.deye_load_power"),
 }
 SWITCH_PLATFORMS = {"shelly", "tuya", "sonoff", "esphome", "tasmota", "bgpv_sim"}
 SIM_SKIP = re.compile(r"^switch\.(deye_|jk_bms_|smaev_|generator|kola_|bgpv_sim_)")
@@ -226,6 +233,74 @@ class Programi:
         self.data["devices"] += new
         return [d["id"] for d in new]
 
+    # ---------- енергийните данни на HA ----------
+    def energy_prefs(self) -> dict:
+        """Източниците и уредите за стандартните енергийни карти на HA."""
+        st, ents = self.hass.states, er.async_get(self.hass)
+        ok = lambda e: bool(e) and st.get(e) is not None  # noqa: E731
+        src: list[dict] = []
+        imp, exp, rate = ENERGY["grid"]
+        if ok(imp):
+            g = {"type": "grid", "stat_energy_from": imp, "stat_energy_to": exp if ok(exp) else None,
+                 "stat_cost": None, "entity_energy_price": None, "number_energy_price": None,
+                 "stat_compensation": None, "entity_energy_price_export": None, "number_energy_price_export": None,
+                 "cost_adjustment_day": 0.0}
+            if ok(rate):
+                g["stat_rate"] = rate
+            src.append(g)
+        e, rate = ENERGY["solar"]
+        if ok(e):
+            src.append({"type": "solar", "stat_energy_from": e, "config_entry_solar_forecast": None, **({"stat_rate": rate} if ok(rate) else {})})
+        dis, ch, rate, soc = ENERGY["battery"]
+        if ok(dis) and ok(ch):
+            b = {"type": "battery", "stat_energy_from": dis, "stat_energy_to": ch}
+            if ok(rate):
+                b["stat_rate"] = rate
+            if ok(soc):
+                b["stat_soc"] = soc
+            src.append(b)
+        e, rate = ENERGY["home"]
+        if ok(e):
+            src.append({"type": "home", "stat_energy_to": e, **({"stat_rate": rate} if ok(rate) else {})})
+        devs: list[dict] = []
+        for d in self.data["devices"]:
+            pw = d["entities"].get("power")
+            if d["kind"] in ("battery", "generator") or not ok(pw):
+                continue
+            en = None
+            if d["kind"] == "ev":
+                en = pw.replace("charging_station_power", "charging_station_meter_reading")
+            elif (pe := ents.async_get(pw)) and pe.device_id:
+                en = next((x.entity_id for x in er.async_entries_for_device(ents, pe.device_id)
+                           if x.domain == "sensor" and (x.device_class or x.original_device_class) == "energy"), None)
+            if ok(en):
+                devs.append({"stat_consumption": en, "stat_rate": pw, "name": d["name"]})
+        return {"energy_sources": src, "device_consumption": devs}
+
+    async def energy(self, force: bool = False) -> str:
+        """Попълва енергийните данни на HA. Не пипа настройки, правени на ръка, освен с force."""
+        try:
+            from homeassistant.components.energy.data import async_get_manager
+            m = await async_get_manager(self.hass)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("BGPV програми: няма енергийни данни в HA: %s", err)
+            return "error"
+        cur, site = m.data or {}, self.data["site"]
+        if not force and not site.get("energy_auto") and (cur.get("energy_sources") or cur.get("device_consumption")):
+            return "manual"
+        prefs = self.energy_prefs()
+        if not prefs["energy_sources"]:
+            return "none"
+        sig = json.dumps(prefs, sort_keys=True, ensure_ascii=False)
+        if site.get("energy_auto") and site.get("energy_sig") == sig and not force:
+            return "same"
+        await m.async_update(prefs)
+        site["energy_auto"], site["energy_sig"] = True, sig
+        await self.save()
+        _LOGGER.info("BGPV програми: енергийните данни са настроени (%d източника, %d уреда)",
+                     len(prefs["energy_sources"]), len(prefs["device_consumption"]))
+        return "set"
+
     # ---------- четене ----------
     def f(self, eid: str | None, default: float = 0.0) -> float:
         s = self.hass.states.get(eid) if eid else None
@@ -278,6 +353,7 @@ class Programi:
         await self.hass.async_add_executor_job(self._load)
         if self.detect():
             await self.save()
+        await self.energy()
         self._unsub = async_track_time_interval(self.hass, self._tick, TICK)
 
     def stop(self) -> None:
@@ -522,7 +598,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         await _go()
     else:
         hass.bus.async_listen_once("homeassistant_started", _go)
-    for cmd in (ws_list, ws_set, ws_edit, ws_detect, ws_remove, ws_site):
+    for cmd in (ws_list, ws_set, ws_edit, ws_detect, ws_remove, ws_site, ws_energy):
         websocket_api.async_register_command(hass, cmd)
     await _frontend(hass)
     return True
@@ -614,7 +690,18 @@ async def ws_detect(hass, connection, msg):
     new = pr.detect()
     if new:
         await pr.save()
-    connection.send_result(msg["id"], {"new": new})
+    energy = await pr.energy()
+    connection.send_result(msg["id"], {"new": new, "energy": energy})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "bgpv_programi/energy", vol.Optional("force", default=False): bool})
+@websocket_api.async_response
+async def ws_energy(hass, connection, msg):
+    """Настройва енергийните данни на HA за стандартните карти (само администратор)."""
+    pr = _p(hass)
+    res = await pr.energy(msg["force"])
+    connection.send_result(msg["id"], {"result": res, "prefs": pr.energy_prefs()})
 
 
 @websocket_api.require_admin
