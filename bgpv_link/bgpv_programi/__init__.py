@@ -35,7 +35,7 @@ from homeassistant.util import dt as dt_util
 _LOGGER = logging.getLogger(__name__)
 
 DOMAIN = "bgpv_programi"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 FILE = "bgpv_programi.json"
 TICK = timedelta(seconds=5)
 NEVER = {"switch.xt_box_switch_0", "switch.xt_box_switch_1"}   # XT-BOX: никога
@@ -524,7 +524,22 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         hass.bus.async_listen_once("homeassistant_started", _go)
     for cmd in (ws_list, ws_set, ws_edit, ws_detect, ws_remove, ws_site):
         websocket_api.async_register_command(hass, cmd)
+    await _frontend(hass)
     return True
+
+
+async def _frontend(hass: HomeAssistant) -> None:
+    """Картите на таблото идват с модула: картата на енергията и „BGPV уреди“."""
+    try:
+        from homeassistant.components.frontend import add_extra_js_url
+        from homeassistant.components.http import StaticPathConfig
+
+        www = os.path.join(os.path.dirname(__file__), "www")
+        await hass.http.async_register_static_paths([StaticPathConfig("/bgpv_programi", www, False)])
+        for f in ("energy-flow-hub.js", "bgpv-devices-card.js"):
+            add_extra_js_url(hass, f"/bgpv_programi/{f}?v={VERSION}")
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("BGPV програми: картите не се заредиха: %s", err)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "bgpv_programi/list"})

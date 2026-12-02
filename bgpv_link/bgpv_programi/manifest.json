@@ -1,11 +1,11 @@
 {
   "domain": "bgpv_programi",
   "name": "BGPV програми",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "documentation": "https://github.com/bgpv-source/bgpv-addons",
   "codeowners": [],
-  "dependencies": ["websocket_api"],
-  "after_dependencies": ["bgpv_sim", "sun"],
+  "dependencies": ["http", "websocket_api"],
+  "after_dependencies": ["bgpv_sim", "sun", "frontend"],
   "requirements": [],
   "iot_class": "local_push"
 }
