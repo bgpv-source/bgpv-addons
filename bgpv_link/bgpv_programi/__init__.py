@@ -35,7 +35,7 @@ from homeassistant.util import dt as dt_util
 _LOGGER = logging.getLogger(__name__)
 
 DOMAIN = "bgpv_programi"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 FILE = "bgpv_programi.json"
 TICK = timedelta(seconds=5)
 NEVER = {"switch.xt_box_switch_0", "switch.xt_box_switch_1"}   # XT-BOX: никога
@@ -146,6 +146,7 @@ class Programi:
         self.rt: dict[str, dict] = {}   # работни данни на уред (не се пазят)
         self.guard = ""
         self._guard_since: datetime | None = None
+        self._guard_was = False
         self._unsub = None
 
     # ---------- файл ----------
@@ -320,6 +321,10 @@ class Programi:
             return dt_util.as_local(d)
         return dt_util.now()
 
+    # ---------- събития (за който слуша, напр. модул „Уведомления“; без него нищо не се случва) ----------
+    def event(self, key: str, level: str, title: str, text: str = "") -> None:
+        self.hass.bus.async_fire("bgpv_event", {"source": DOMAIN, "key": key, "level": level, "title": title, "text": text})
+
     # ---------- писане ----------
     async def call(self, domain: str, service: str, eid: str, **data) -> None:
         if eid in NEVER:
@@ -388,6 +393,13 @@ class Programi:
             self.guard = f"мрежата над лимита {limit / 1000:.1f} kW, чакам да падне"
         room = limit - max(grid, 0)           # колко още може да се вземе от мрежата
         guard = bool(self.guard)
+        if guard != self._guard_was:
+            self._guard_was = guard
+            if guard:
+                self.event("guard", "important", "Пазачът на мрежата сваля товари",
+                           f"Къщата взема {grid / 1000:.1f} kW от мрежата при лимит {limit / 1000:.1f} kW.")
+            else:
+                self.event("guard", "info", "Мрежата е под лимита", "Товарите се връщат по програмите си.")
 
         devices = sorted(self.data["devices"], key=lambda d: ORDER.index(d["kind"]) if d["kind"] in ORDER else 99)
         for d in devices:
@@ -419,6 +431,13 @@ class Programi:
                 elif amps > cur:                  # нагоре по step_a
                     amps = min(amps, cur + par["step_a"])
                 rt["amps"] = amps
+                if bool(amps) != bool(cur):
+                    cs = e.get("car_soc")
+                    tail = f" Колата е на {self.f(cs):.0f} %." if cs and self.hass.states.get(cs) else ""
+                    if amps:
+                        self.event("ev", "info", "Колата започна да зарежда", f"{d['name']}: {amps} A.{tail}")
+                    else:
+                        self.event("ev", "info", "Колата спря да зарежда", f"{d['name']}.{tail}")
                 if amps:
                     await self.want(d, "lim", amps, "number", "set_value", e["limit"], value=amps)
                     await self.want(d, "mode", "boost_charging", "select", "select_option", e["mode"], option="boost_charging")
@@ -484,6 +503,7 @@ class Programi:
                     if t <= cur < t + 30 and rt.get("done") != day and self.s(e["vacuum"]) == "docked":
                         rt["done"] = day
                         await self.call("vacuum", "start", e["vacuum"])
+                        self.event("vacuum", "info", "Прахосмукачката тръгна", d["name"])
             elif k == "generator":
                 if p == "auto":
                     await self.want(d, "a", True, "switch", "turn_on", e["auto"])

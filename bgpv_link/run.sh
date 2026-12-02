@@ -11,13 +11,15 @@ SOCK=/var/run/tailscale/tailscaled.sock
 #   bgpv_prava   - ограничени права на клиентите (спазват се от самия контролер)
 #   bgpv_katalog - интеграциите се теглят при нужда от хранилището на BGPV
 #   bgpv_programi - програма за всеки уред и правата на клиента към него
+#   bgpv_uvedomi  - уведомления към приложението (3 канала), само през нашата връзка
+# Всеки модул работи и без другите.
 # Ако някой модул е нов или променен, HA се рестартира веднъж, за да го зареди.
 HA=/homeassistant
 sum() { [ -d "$1" ] && find "$1" -type f -not -path "*/__pycache__/*" | sort | xargs md5sum | md5sum | cut -d' ' -f1; }
 CHANGED=0
 if [ -d "$HA" ]; then
   mkdir -p "$HA/custom_components"
-  for M in bgpv_prava bgpv_katalog bgpv_programi; do
+  for M in bgpv_prava bgpv_katalog bgpv_programi bgpv_uvedomi; do
     OLD=$(sum "$HA/custom_components/$M")
     rm -rf "$HA/custom_components/$M"
     cp -r "/bgpv/$M" "$HA/custom_components/$M"
