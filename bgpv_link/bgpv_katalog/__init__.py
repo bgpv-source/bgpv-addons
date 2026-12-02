@@ -28,7 +28,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 _LOGGER = logging.getLogger(__name__)
 
 DOMAIN = "bgpv_katalog"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 CATALOG_URL = "https://raw.githubusercontent.com/bgpv-source/bgpv-addons/main/catalog/catalog.json"
 PROTECTED = {"bgpv_prava", "bgpv_katalog"}
 MAX_ZIP = 20 * 1024 * 1024
@@ -38,10 +38,12 @@ async def _fetch(hass: HomeAssistant, url: str, limit: int) -> bytes:
     session = async_get_clientsession(hass)
     async with session.get(url, timeout=60) as resp:
         resp.raise_for_status()
-        data = await resp.content.read(limit + 1)
-    if len(data) > limit:
-        raise ValueError("файлът е твърде голям")
-    return data
+        data = bytearray()
+        async for chunk in resp.content.iter_chunked(65536):
+            data += chunk
+            if len(data) > limit:
+                raise ValueError("файлът е твърде голям")
+    return bytes(data)
 
 
 async def _catalog(hass: HomeAssistant) -> dict:
