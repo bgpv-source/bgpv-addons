@@ -35,7 +35,7 @@ from homeassistant.util import dt as dt_util
 _LOGGER = logging.getLogger(__name__)
 
 DOMAIN = "bgpv_programi"
-VERSION = "0.4.1"
+VERSION = "0.5.0"
 FILE = "bgpv_programi.json"
 TICK = timedelta(seconds=5)
 NEVER = {"switch.xt_box_switch_0", "switch.xt_box_switch_1"}   # XT-BOX: никога
@@ -157,6 +157,8 @@ class Programi:
                 d = json.load(f)
             self.data["site"].update(d.get("site", {}))
             self.data["devices"] = d.get("devices", [])
+            if d.get("layout"):
+                self.data["layout"] = d["layout"]
 
     def _save(self) -> None:
         with open(self.hass.config.path(FILE), "w", encoding="utf-8") as f:
@@ -618,7 +620,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         await _go()
     else:
         hass.bus.async_listen_once("homeassistant_started", _go)
-    for cmd in (ws_list, ws_set, ws_edit, ws_detect, ws_remove, ws_site, ws_energy):
+    for cmd in (ws_list, ws_set, ws_edit, ws_detect, ws_remove, ws_site, ws_energy, ws_layout, ws_layout_set):
         websocket_api.async_register_command(hass, cmd)
     await _frontend(hass)
     return True
@@ -634,8 +636,35 @@ async def _frontend(hass: HomeAssistant) -> None:
         await hass.http.async_register_static_paths([StaticPathConfig("/bgpv_programi", www, False)])
         for f in ("energy-flow-hub.js", "bgpv-devices-card.js", "bgpv-flow-card.js"):
             add_extra_js_url(hass, f"/bgpv_programi/{f}?v={VERSION}")
+        # „Редактор на карта“: само за администратора, в страничното меню
+        from homeassistant.components.frontend import async_register_built_in_panel
+        async_register_built_in_panel(hass, "iframe", sidebar_title="Редактор на карта", sidebar_icon="mdi:view-dashboard-edit",
+                                      frontend_url_path="bgpv-karta", config={"url": f"/bgpv_programi/karta-redaktor.html?v={VERSION}"},
+                                      require_admin=True)
     except Exception as err:  # noqa: BLE001
         _LOGGER.warning("BGPV програми: картите не се заредиха: %s", err)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "bgpv_programi/layout"})
+@callback
+def ws_layout(hass, connection, msg):
+    """Подредбата на общата карта (от „Редактор на карта“). Чете я всеки, който вижда таблото."""
+    connection.send_result(msg["id"], {"layout": _p(hass).data.get("layout")})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "bgpv_programi/layout_set", vol.Required("layout"): dict})
+@websocket_api.async_response
+async def ws_layout_set(hass, connection, msg):
+    """Записва подредбата на общата карта. Само администратор."""
+    lay = msg["layout"]
+    if not isinstance(lay.get("mods"), dict) or not isinstance(lay.get("lines"), dict) or len(json.dumps(lay)) > 400000:
+        connection.send_error(msg["id"], "invalid", "това не е подредба")
+        return
+    pr = _p(hass)
+    pr.data["layout"] = lay
+    await pr.save()
+    connection.send_result(msg["id"], {"ok": True})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "bgpv_programi/list"})

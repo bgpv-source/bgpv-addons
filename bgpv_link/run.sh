@@ -65,6 +65,8 @@ if [ "$(state)" != "Running" ]; then
   fi
 fi
 
+# смяна на името в мрежата без ново влизане (опция hostname)
+[ -n "$HOST" ] && [ "$(state)" = "Running" ] && tailscale --socket="$SOCK" set --hostname="$HOST" && echo "BGPV: име $HOST"
 IP=$(tailscale --socket="$SOCK" ip -4 2>/dev/null)
 [ -n "$IP" ] && echo "BGPV: свързан $IP"
 wait $PID

@@ -30,7 +30,7 @@ from homeassistant.exceptions import Unauthorized
 _LOGGER = logging.getLogger(__name__)
 
 DOMAIN = "bgpv_prava"
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 GROUP_ID = "bgpv-client"
 READ_DOMAINS = ["sensor", "binary_sensor", "sun", "input_datetime"]
 FILE = "bgpv_prava.json"
@@ -59,7 +59,7 @@ ALLOW_WS = {
     "history/stream", "history/history_during_period",
     "weather/subscribe_forecast",
     # нашите модули (те сами проверяват правата)
-    "bgpv_programi/list", "bgpv_programi/set",
+    "bgpv_programi/list", "bgpv_programi/set", "bgpv_programi/layout",
     "bgpv_uvedomi/prefs", "bgpv_uvedomi/history", "bgpv_uvedomi/test",
 }
 # Само тези REST адреси под /api/ (останалото по HTTP е статика на интерфейса).
