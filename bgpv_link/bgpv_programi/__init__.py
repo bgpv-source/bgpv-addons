@@ -35,7 +35,7 @@ from homeassistant.util import dt as dt_util
 _LOGGER = logging.getLogger(__name__)
 
 DOMAIN = "bgpv_programi"
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 FILE = "bgpv_programi.json"
 TICK = timedelta(seconds=5)
 NEVER = {"switch.xt_box_switch_0", "switch.xt_box_switch_1"}   # XT-BOX: никога
@@ -632,7 +632,7 @@ async def _frontend(hass: HomeAssistant) -> None:
 
         www = os.path.join(os.path.dirname(__file__), "www")
         await hass.http.async_register_static_paths([StaticPathConfig("/bgpv_programi", www, False)])
-        for f in ("energy-flow-hub.js", "bgpv-devices-card.js"):
+        for f in ("energy-flow-hub.js", "bgpv-devices-card.js", "bgpv-flow-card.js"):
             add_extra_js_url(hass, f"/bgpv_programi/{f}?v={VERSION}")
     except Exception as err:  # noqa: BLE001
         _LOGGER.warning("BGPV програми: картите не се заредиха: %s", err)
