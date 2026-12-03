@@ -35,7 +35,7 @@ from homeassistant.util import dt as dt_util
 _LOGGER = logging.getLogger(__name__)
 
 DOMAIN = "bgpv_programi"
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 FILE = "bgpv_programi.json"
 TICK = timedelta(seconds=5)
 NEVER = {"switch.xt_box_switch_0", "switch.xt_box_switch_1"}   # XT-BOX: никога
@@ -620,7 +620,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         await _go()
     else:
         hass.bus.async_listen_once("homeassistant_started", _go)
-    for cmd in (ws_list, ws_set, ws_edit, ws_detect, ws_remove, ws_site, ws_energy, ws_layout, ws_layout_set):
+    for cmd in (ws_list, ws_set, ws_edit, ws_detect, ws_remove, ws_site, ws_energy, ws_layout, ws_layout_set, ws_redaktor):
         websocket_api.async_register_command(hass, cmd)
     await _frontend(hass)
     return True
@@ -636,11 +636,7 @@ async def _frontend(hass: HomeAssistant) -> None:
         await hass.http.async_register_static_paths([StaticPathConfig("/bgpv_programi", www, False)])
         for f in ("energy-flow-hub.js", "bgpv-devices-card.js", "bgpv-flow-card.js"):
             add_extra_js_url(hass, f"/bgpv_programi/{f}?v={VERSION}")
-        # „Редактор на карта“: само за администратора, в страничното меню
-        from homeassistant.components.frontend import async_register_built_in_panel
-        async_register_built_in_panel(hass, "iframe", sidebar_title="Редактор на карта", sidebar_icon="mdi:view-dashboard-edit",
-                                      frontend_url_path="bgpv-karta", config={"url": f"/bgpv_programi/karta-redaktor.html?v={VERSION}"},
-                                      require_admin=True)
+        _redaktor(hass)
     except Exception as err:  # noqa: BLE001
         _LOGGER.warning("BGPV програми: картите не се заредиха: %s", err)
 
@@ -665,6 +661,92 @@ async def ws_layout_set(hass, connection, msg):
     pr.data["layout"] = lay
     await pr.save()
     connection.send_result(msg["id"], {"ok": True})
+
+
+# ---------- „Редактор на карта“ ----------
+# Редакторът не идва с модула. Качва се на отделен контролер (тестовия) с bgpv_programi/redaktor
+# и само там се появява панелът — за администратора. Празен gz го маха.
+RED_FILE = "bgpv_redaktor/karta-redaktor.tpl.html"
+
+
+def _red_build(hass) -> str | None:
+    p = hass.config.path(RED_FILE)
+    if not os.path.exists(p):
+        return None
+    with open(p, encoding="utf-8") as f:
+        tpl = f.read()
+    with open(os.path.join(os.path.dirname(__file__), "www", "bgpv-flow-card.js"), encoding="utf-8") as f:
+        card = f.read()
+    a = card.index("const DATA = ") + len("const DATA = ")
+    b = card.index("const W = 358", a)
+    b = card.rindex(";", a, b)
+    return tpl.replace("/*DATA*/null", card[a:b])
+
+
+def _redaktor(hass) -> None:
+    """Панелът — само ако редакторът е качен на този контролер."""
+    from homeassistant.components import frontend
+    from homeassistant.components.http import HomeAssistantView
+    from aiohttp import web
+
+    st = hass.data.setdefault(DOMAIN + "_red", {})
+    if not st.get("view"):
+        class RedaktorView(HomeAssistantView):
+            url = "/bgpv_redaktor/karta-redaktor.html"
+            name = "bgpv_redaktor"
+            requires_auth = False  # отваря се в панел; работи само с входа на администратора в HA
+
+            async def get(self, request):
+                html = await hass.async_add_executor_job(_red_build, hass)
+                if html is None:
+                    return web.Response(status=404)
+                return web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})
+
+        hass.http.register_view(RedaktorView())
+        st["view"] = True
+    has = os.path.exists(hass.config.path(RED_FILE))
+    if has and not st.get("panel"):
+        frontend.async_register_built_in_panel(hass, "iframe", sidebar_title="Редактор на карта", sidebar_icon="mdi:view-dashboard-edit",
+                                               frontend_url_path="bgpv-karta", config={"url": "/bgpv_redaktor/karta-redaktor.html"},
+                                               require_admin=True)
+        st["panel"] = True
+    elif not has and st.get("panel"):
+        frontend.async_remove_panel(hass, "bgpv-karta")
+        st["panel"] = False
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "bgpv_programi/redaktor", vol.Required("gz"): str})
+@websocket_api.async_response
+async def ws_redaktor(hass, connection, msg):
+    """Качва (gzip + base64) или маха (празно) редактора на този контролер. Само администратор."""
+    import base64
+    import gzip
+
+    p = hass.config.path(RED_FILE)
+
+    def _put():
+        if not msg["gz"]:
+            if os.path.exists(p):
+                os.remove(p)
+            return True
+        t = gzip.decompress(base64.b64decode(msg["gz"]))
+        if len(t) > 2_000_000 or not t.startswith(b"<!DOCTYPE html>") or b"/*DATA*/null" not in t:
+            return False
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "wb") as f:
+            f.write(t)
+        return True
+
+    try:
+        ok = await hass.async_add_executor_job(_put)
+    except Exception:  # noqa: BLE001
+        ok = False
+    if not ok:
+        connection.send_error(msg["id"], "invalid", "това не е редакторът")
+        return
+    _redaktor(hass)
+    connection.send_result(msg["id"], {"ok": True, "panel": os.path.exists(p)})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "bgpv_programi/list"})

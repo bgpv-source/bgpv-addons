@@ -1,7 +1,7 @@
 {
   "domain": "bgpv_programi",
   "name": "BGPV програми",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "documentation": "https://github.com/bgpv-source/bgpv-addons",
   "codeowners": [],
   "dependencies": ["http", "websocket_api"],
