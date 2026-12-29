@@ -35,7 +35,7 @@ from homeassistant.util import dt as dt_util
 _LOGGER = logging.getLogger(__name__)
 
 DOMAIN = "bgpv_programi"
-VERSION = "0.6.0"
+VERSION = "0.6.1"
 FILE = "bgpv_programi.json"
 TICK = timedelta(seconds=5)
 NEVER = {"switch.xt_box_switch_0", "switch.xt_box_switch_1"}   # XT-BOX: никога
